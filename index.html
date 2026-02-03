@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Intelligent Loan Approval System — Enhanced UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tesseract OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js"></script>
+  <!-- Firebase compat -->
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-auth-compat.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lottie -->
+  <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
+  <!-- html2pdf for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0f172a; --card:#020617; --border:#1f2937; --accent:#22c55e; --text:#e5e7eb; --muted:#9ca3af;
+      --success:#10b981; --danger:#ef4444;
+    }
+    [data-theme="light"]{
+      --bg:#ffffff; --card:#f7f7f7; --border:#e6e7ea; --accent:#0f766e; --text:#111827; --muted:#6b7280;
+      --success:#065f46; --danger:#b91c1c;
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Inter',system-ui,Segoe UI,Arial;background:var(--bg);color:var(--text);transition:background .25s,color .25s}
+    header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--border);background:rgba(255,255,255,0.02);position:sticky;top:0;z-index:6}
+    .brand{display:flex;gap:12px;align-items:center}
+    h1{font-size:18px;margin:0;font-weight:700}
+    .header-actions{margin-left:auto;display:flex;gap:10px;align-items:center}
+
+    main{max-width:1200px;margin:24px auto;padding:16px}
+    .layout{display:flex;gap:20px}
+    /* side */
+    .side-panel{width:260px;min-width:220px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 8px 30px rgba(2,6,23,0.18)}
+    .side-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+    .side-item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;border:1px solid transparent;cursor:pointer}
+    .side-item:hover{background:rgba(255,255,255,0.02)}
+    .side-item.active{background:linear-gradient(90deg, rgba(34,197,94,0.08), rgba(34,197,94,0.04));border:1px solid rgba(34,197,94,0.18);box-shadow:0 8px 20px rgba(34,197,94,0.06)}
+    .step-bullet{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;border:1px solid #334155;background:transparent;color:var(--text)}
+
+    /* content */
+    .content{flex:1}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.12);margin-bottom:18px}
+    .muted{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+    input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:transparent;color:var(--text)}
+    button{padding:8px 14px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid #94a3b8;color:var(--text)}
+    .output{margin-top:10px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid var(--border);white-space:pre-wrap;min-height:84px}
+    .summary{margin-top:10px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);color:var(--text);border:1px solid var(--border)}
+
+    /* drop area */
+    .drop{border:2px dashed rgba(255,255,255,0.04);padding:14px;border-radius:10px;text-align:center;cursor:pointer}
+    .drop.drag{background:linear-gradient(90deg, rgba(34,197,94,0.06), rgba(34,197,94,0.02));border-color:rgba(34,197,94,0.18)}
+
+    /* stepper */
+    .stepper{display:flex;gap:12px;margin-bottom:12px;align-items:center}
+    .step{display:flex;flex-direction:column;align-items:center;opacity:.6}
+    .step.active{opacity:1;transform:translateY(-6px)}
+    .step .label{font-size:12px;color:var(--muted);margin-top:6px}
+
+    /* emi chart area */
+    .emi-chart-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+    canvas{max-width:320px;background:transparent}
+
+    /* small */
+    .flex{display:flex;gap:8px;align-items:center}
+    .toast{position:fixed;right:20px;bottom:20px;padding:10px 14px;border-radius:10px;background:var(--accent);color:#fff;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:9999}
+    .toast.error{background:var(--danger)}
+
+    /* responsive */
+    @media(max-width:900px){.layout{flex-direction:column}.side-panel{position:static;width:100%}}
+  </style>
+</head>
+<body data-theme="dark">
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <lottie-player src="https://assets8.lottiefiles.com/packages/lf20_jcikwtux.json" background="transparent" speed="1" style="width:56px;height:56px" loop autoplay></lottie-player>
+      <div>
+        <h1>Intelligent Loan Approval</h1>
+        <div class="muted">OCR → Validation → EMI → Cloud</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div id="themeToggle" style="cursor:pointer;padding:6px 10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">🌙</div>
+      <button class="secondary" id="exportPdf">Export Summary (PDF)</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- stepper -->
+    <div class="stepper card" role="progressbar" aria-valuemin="0" aria-valuemax="3">
+      <div class="step active" data-step="0"><div class="step-bullet">1</div><div class="label">Upload</div></div>
+      <div class="step" data-step="1"><div class="step-bullet">2</div><div class="label">Extract</div></div>
+      <div class="step" data-step="2"><div class="step-bullet">3</div><div class="label">Validate</div></div>
+      <div class="step" data-step="3"><div class="step-bullet">4</div><div class="label">EMI</div></div>
+    </div>
+
+    <div class="layout">
+      <!-- SIDE -->
+      <aside class="side-panel">
+        <div class="side-title">Flow</div>
+        <div class="side-item active" onclick="goTo(0)"><div class="step-bullet">1</div><div class="side-label-main">Overview</div></div>
+        <div class="side-item" onclick="goTo(1)"><div class="step-bullet">2</div><div class="side-label-main">OCR</div></div>
+        <div class="side-item" onclick="goTo(2)"><div class="step-bullet">3</div><div class="side-label-main">Validation</div></div>
+        <div class="side-item" onclick="goTo(3)"><div class="step-bullet">4</div><div class="side-label-main">EMI</div></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:12px 0">
+        <div class="muted" style="font-size:13px">Tips</div>
+        <ul style="padding-left:18px;color:var(--muted);font-size:13px;margin-top:8px">
+          <li>Use clear, high-contrast images for better OCR</li>
+          <li>Drag & drop or click to upload</li>
+          <li>Export PDF after saving</li>
+        </ul>
+      </aside>
+
+      <!-- CONTENT -->
+      <div class="content">
+        <!-- Overview -->
+        <section class="card page active" data-page="0">
+          <h2>Overview</h2>
+          <p class="muted">This demo performs OCR in the browser, extracts applicant fields, predicts property when missing, validates rules and calculates EMI. Save records to Firebase Cloud.</p>
+
+          <div id="summaryExtract" class="summary">Applicant details will appear here after OCR.</div>
+
+          <div class="actions" style="margin-top:12px">
+            <button onclick="next()">Start →</button>
+            <button class="secondary" onclick="saveToCloud()">Save to Cloud</button>
+          </div>
+          <div id="saveStatus" style="margin-top:8px;color:var(--muted)"></div>
+        </section>
+
+        <!-- OCR -->
+        <section class="card page" data-page="1" style="display:none">
+          <h2>Document Upload & OCR</h2>
+          <div id="dropArea" class="drop" tabindex="0" role="button" aria-label="Upload document">Drag & drop an image or click to choose — JPG/PNG/TXT</div>
+          <input id="fileHidden" type="file" accept="image/*,text/plain" style="display:none">
+
+          <div style="display:flex;gap:12px;margin-top:12px;align-items:center">
+            <img id="preview" src="" alt="preview" style="display:none;max-width:160px;border-radius:8px;border:1px solid var(--border)">
+            <div style="flex:1">
+              <button onclick="document.getElementById('fileHidden').click()">Choose File</button>
+              <button class="secondary" onclick="useSample()">Use Sample Text</button>
+              <div id="fileName" class="muted" style="margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div id="ocrOut" class="output">OCR output will appear here after processing</div>
+          <div id="ocrSummary" class="summary">Summary will appear here</div>
+
+          <div class="actions">
+            <button class="secondary" onclick="back()">Back</button>
+            <button onclick="runOCR()">Run OCR</button>
+          </div>
+        </section>
+
+        <!-- Validation -->
+        <section class="card page" data-page="2" style="display:none">
+          <h2>Validation & Property Prediction</h2>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div>
+              <label class="muted">Age</label>
+              <input id="age" type="number" placeholder="Age">
+            </div>
+            <div>
+              <label class="muted">Monthly Income</label>
+              <input id="income" type="number" placeholder="Monthly income">
+            </div>
+            <div>
+              <label class="muted">Location (detected)</label>
+              <input id="location" type="text" readonly placeholder="Auto-detected location">
+            </div>
+            <div>
+              <label class="muted">Property Value</label>
+              <input id="property" type="number" placeholder="Property value">
+            </div>
+            <div>
+              <label class="muted">Loan Amount</label>
+              <input id="loan" type="number" placeholder="Loan amount">
+            </div>
+            <div>
+              <label class="muted">LTV Threshold</label>
+              <input id="ltvThresh" type="number" value="80" placeholder="80%">
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <button onclick="runValidation()">Run Validation</button>
+            <button class="secondary" onclick="predictFromLocation()">Predict property from location</button>
+          </div>
+
+          <div id="valOut" class="output">Validation results will appear here</div>
+          <div id="valSummary" class="summary">Validation summary</div>
+
+          <div class="actions" style="margin-top:10px">
+            <button class="secondary" onclick="back()">Back</button>
+            <button onclick="next()">Next ⏭</button>
+          </div>
+        </section>
+
+        <!-- EMI -->
+        <section class="card page" data-page="3" style="display:none">
+          <h2>EMI Predictor & Eligibility</h2>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div><label class="muted">Interest Rate (annual %)</label><input id="rate" type="number" value="8.5"></div>
+            <div><label class="muted">Tenure (years)</label><input id="tenure" type="number" value="15"></div>
+            <div><label class="muted">Monthly Income</label><input id="income2" type="number"></div>
+            <div style="align-self:end"><button onclick="calculateEMI()">Calculate EMI</button></div>
+          </div>
+
+          <div style="margin-top:12px" class="emi-chart-wrap">
+            <div style="flex:1">
+              <div id="emiOut" class="output">EMI results appear here</div>
+              <div style="margin-top:10px" class="actions">
+                <button onclick="saveToCloud()">Save Record</button>
+                <button class="secondary" id="previewPdfBtn" onclick="exportSummaryPdf()">Download PDF</button>
+              </div>
+            </div>
+            <div>
+              <canvas id="emiChart" width="320" height="240"></canvas>
+            </div>
+          </div>
+
+          <div id="emiSummary" class="summary" style="margin-top:12px">EMI summary area</div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- toast container (created dynamically) -->
+  <div id="toastWrap" aria-live="polite" style="position:fixed;right:18px;bottom:18px;z-index:9999"></div>
+
+<script>
+/* ----------------------
+  THEME TOGGLE (persist)
+   ---------------------- */
+const themeToggle = document.getElementById('themeToggle');
+const saved = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+themeToggle.textContent = saved === 'light' ? '☀️' : '🌙';
+themeToggle.onclick = () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  themeToggle.textContent = next === 'light' ? '☀️' : '🌙';
+}
+
+/* ----------------------
+  NAV / STEPPER
+-----------------------*/
+const pages = document.querySelectorAll('.page');
+const stepElems = document.querySelectorAll('.step');
+function showPage(idx){
+  pages.forEach(p => p.style.display = 'none');
+  const page = Array.from(pages).find(p => Number(p.dataset.page) === idx);
+  if(page) page.style.display = 'block';
+  stepElems.forEach((s,i)=> s.classList.toggle('active', i===idx));
+  // adjust side active
+  document.querySelectorAll('.side-item').forEach((el,i)=> el.classList.toggle('active', i===idx));
+  // set aria
+  document.querySelector('.stepper')?.setAttribute('aria-valuenow', idx);
+}
+function next(){ const current = Number(document.querySelector('.step.active')?.dataset?.step || 0); showPage(Math.min(current+1,3)); }
+function back(){ const current = Number(document.querySelector('.step.active')?.dataset?.step || 0); showPage(Math.max(current-1,0)); }
+function goTo(i){ showPage(i); }
+showPage(0);
+
+/* ----------------------
+  Toasts
+-----------------------*/
+function showToast(msg, type='success', timeout=3000){
+  const id = 't'+Date.now();
+  const div = document.createElement('div');
+  div.id = id;
+  div.className = 'toast' + (type==='error' ? ' error':'');
+  div.textContent = msg;
+  document.getElementById('toastWrap').appendChild(div);
+  setTimeout(()=>{ div.remove(); }, timeout);
+}
+
+/* ----------------------
+  Drag & Drop + Preview
+-----------------------*/
+const dropArea = document.getElementById('dropArea');
+const fileHidden = document.getElementById('fileHidden');
+const preview = document.getElementById('preview');
+const fileNameEl = document.getElementById('fileName');
+
+let lastFile = null;
+dropArea.addEventListener('click', ()=> fileHidden.click());
+fileHidden.addEventListener('change', e => handleFile(e.target.files[0]));
+['dragenter','dragover'].forEach(ev => {
+  dropArea.addEventListener(ev, e => { e.preventDefault(); dropArea.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(ev => {
+  dropArea.addEventListener(ev, e => { e.preventDefault(); dropArea.classList.remove('drag'); });
+});
+dropArea.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0]; if(f) handleFile(f);
+});
+
+function handleFile(file){
+  lastFile = file;
+  fileNameEl.textContent = file.name + ' • ' + Math.round(file.size/1024) + 'KB';
+  if(file.type.startsWith('image/')){
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+/* ----------------------
+  OCR — Tesseract + Extraction
+-----------------------*/
+function parseNumberFromText(s){
+  if(!s) return null;
+  const cleaned = s.replace(/[₹, ]+/g,'').match(/-?\d+(\.\d+)?/);
+  return cleaned ? Number(cleaned[0]) : null;
+}
+function extractFieldsFromText(text){
+  const fields = { raw:text||'', name:null, age:null, location:null, income:null, property:null, loan:null };
+  const joined = (text||'').replace(/\r/g,'\n');
+  let m = joined.match(/(?:Name|Applicant Name|Full Name)[:\-]?\s*(.+)/i);
+  if(m && m[1]) fields.name = m[1].split(/\n/)[0].trim();
+  m = joined.match(/(?:Age)[:\-]?\s*(\d{1,3})/i);
+  if(m && m[1]) fields.age = Number(m[1]);
+  m = joined.match(/(?:Location|Address|City|Town)[:\-]?\s*(.+)/i);
+  if(m && m[1]) fields.location = m[1].split(/,|\n/)[0].trim();
+  else {
+    const cityList = ['hyderabad','chennai','bengaluru','bangalore','mumbai','delhi','pune','kolkata','kochi','ahmedabad','vadodara'];
+    for(const c of cityList){ if(new RegExp('\\b'+c+'\\b','i').test(joined)){ fields.location = c; break; } }
+  }
+  m = joined.match(/(?:Monthly Income|Income|Salary)[:\-]?\s*([₹\d,.\s]+)/i);
+  if(m && m[1]) fields.income = parseNumberFromText(m[1]);
+  m = joined.match(/(?:Property Value|Property Valuation|Property)[:\-]?\s*([₹\d,.\s]+)/i);
+  if(m && m[1]) fields.property = parseNumberFromText(m[1]);
+  m = joined.match(/(?:Loan Amount|Requested Loan|Loan)[:\-]?\s*([₹\d,.\s]+)/i);
+  if(m && m[1]) fields.loan = parseNumberFromText(m[1]);
+  if(!fields.property){
+    const moneyMatches = joined.match(/₹[\d,]+|\d{5,}(\.\d+)?/g);
+    if(moneyMatches && moneyMatches.length){
+      const nums = moneyMatches.map(s => parseNumberFromText(s)).filter(Boolean);
+      if(nums.length) fields.property = Math.max(...nums);
+    }
+  }
+  return fields;
+}
+
+let lastExtracted = null;
+
+async function runOCR(){
+  const out = document.getElementById('ocrOut');
+  const summary = document.getElementById('ocrSummary');
+  out.textContent = 'Processing...';
+  try {
+    let text = '';
+    if(lastFile){
+      if(lastFile.type.startsWith('image/')){
+        const res = await Tesseract.recognize(lastFile, 'eng', { logger: e => { /* could show progress */ } });
+        text = res.data.text || '';
+      } else {
+        text = await lastFile.text();
+      }
+    } else {
+      // fallback sample
+      text = `Name: Ramesh Patel\nAge: 58\nLocation: Vadodara\nMonthly Income: ₹60,000\nProperty Value: ₹45,00,000\nLoan Amount: ₹25,00,000`;
+    }
+
+    out.textContent = text;
+    const fields = extractFieldsFromText(text);
+    lastExtracted = { fields, ocrText: text };
+
+    // auto fill
+    if(fields.age) document.getElementById('age').value = fields.age;
+    if(fields.income) document.getElementById('income').value = fields.income;
+    if(fields.location) document.getElementById('location').value = fields.location;
+    if(fields.property) document.getElementById('property').value = fields.property;
+    if(fields.loan) document.getElementById('loan').value = fields.loan;
+
+    const predicted = (!fields.property) ? predictPropertyFromLocation(fields.location || '') : fields.property;
+    document.getElementById('property').value = predicted;
+
+    summary.textContent = `Detected: ${fields.name||'N/A'} • Age: ${fields.age||'N/A'} • Loc: ${fields.location||'N/A'}`;
+    showToast('OCR extraction complete');
+    showPage(1);
+  } catch(err){
+    console.error(err);
+    out.textContent = 'OCR failed: ' + (err.message || err);
+    showToast('OCR failed: see console', 'error');
+  }
+}
+
+function useSample(){
+  lastFile = null;
+  runOCR();
+}
+
+/* ----------------------
+ Prediction helper
+-----------------------*/
+function predictPropertyFromLocation(loc){
+  if(!loc) return 5000000;
+  const l = loc.toLowerCase();
+  if(l.includes('chennai')) return 6500000;
+  if(l.includes('hyderabad')) return 5500000;
+  if(l.includes('mumbai')) return 12000000;
+  if(l.includes('bengaluru')||l.includes('bangalore')) return 7500000;
+  if(l.includes('delhi')) return 9000000;
+  return 5000000;
+}
+function predictFromLocation(){
+  const loc = document.getElementById('location').value;
+  const p = predictPropertyFromLocation(loc);
+  document.getElementById('property').value = p;
+  showToast('Predicted property value from location');
+}
+
+/* ----------------------
+  Validation
+-----------------------*/
+function runValidation(){
+  const age = Number(document.getElementById('age').value || 0);
+  const income = Number(document.getElementById('income').value || 0);
+  const property = Number(document.getElementById('property').value || 0);
+  const loan = Number(document.getElementById('loan').value || 0);
+  const ltvT = Number(document.getElementById('ltvThresh').value || 80);
+
+  let messages = [];
+  if(age < 21 || age > 60) messages.push('❌ Age invalid (must be 21–60).');
+  if(income < 25000) messages.push('❌ Income too low (< ₹25,000).');
+  if(property && loan && ((loan/property)*100 > ltvT)) messages.push(`❌ LTV too high (>${ltvT}%).`);
+  const out = messages.length ? messages.join('\n') : '✅ Validation passed';
+  document.getElementById('valOut').textContent = out;
+  document.getElementById('valSummary').textContent = `Income: ₹${income||'N/A'} • Property: ₹${property||'N/A'} • Loan: ₹${loan||'N/A'}`;
+  showToast(messages.length ? 'Validation found issues' : 'Validation OK');
+}
+
+/* ----------------------
+  EMI + Chart
+-----------------------*/
+let emiChart = null;
+function calculateEMI(){
+  const P = Number(document.getElementById('loan').value || 0);
+  const annual = Number(document.getElementById('rate').value || 0);
+  const nYears = Number(document.getElementById('tenure').value || 0);
+  const income = Number(document.getElementById('income2').value || 0);
+  if(!P || !annual || !nYears){ showToast('Please fill loan, rate and tenure', 'error'); return; }
+
+  const r = annual/(12*100);
+  const n = nYears * 12;
+  const emi = (P*r*Math.pow(1+r,n))/(Math.pow(1+r,n)-1);
+  const total = emi * n;
+  const interest = total - P;
+  const max = income * 0.4;
+  const decision = income && (emi <= max) ? 'APPROVED ✅' : 'REJECTED ❌';
+
+  document.getElementById('emiOut').textContent = `Monthly EMI: ₹${emi.toFixed(2)}\nTotal Payment: ₹${Math.round(total).toLocaleString('en-IN')}\nInterest: ₹${Math.round(interest).toLocaleString('en-IN')}\nDecision: ${decision}`;
+
+  // chart
+  const ctx = document.getElementById('emiChart').getContext('2d');
+  if(emiChart) emiChart.destroy();
+  emiChart = new Chart(ctx, {
+    type:'doughnut',
+    data:{
+      labels:['Principal','Interest'],
+      datasets:[{ data:[P, Math.round(interest)], backgroundColor:['#16a34a','#f59e0b'] }]
+    },
+    options:{ plugins:{ legend:{position:'bottom'} } }
+  });
+
+  document.getElementById('emiSummary').textContent = `EMI: ₹${emi.toFixed(2)} • Decision: ${decision}`;
+}
+
+/* ----------------------
+  Firebase init & save
+-----------------------*/
+const firebaseConfig = {
+  apiKey: "AIzaSyC9YUOjKM1KcwcCPO_O5KBPYtbSV-EzYAAo",
+  authDomain: "loan-eligibility-system-fea6f.firebaseapp.com",
+  projectId: "loan-eligibility-system-fea6f",
+  storageBucket: "loan-eligibility-system-fea6f.firebasestorage.app",
+  messagingSenderId: "65232589810",
+  appId: "1:65232589810:web:e7b69b82471b61edd5116b"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const storage = firebase.storage();
+firebase.auth().signInAnonymously().then(()=>console.log('signed in')).catch(e=>console.warn(e));
+
+async function saveToCloud(){
+  if(!lastExtracted && !lastFile){ showToast('Please run OCR first', 'error'); return; }
+  const fields = lastExtracted?.fields || {
+    age: document.getElementById('age').value,
+    income: document.getElementById('income').value,
+    location: document.getElementById('location').value,
+    property: document.getElementById('property').value,
+    loan: document.getElementById('loan').value
+  };
+  const rec = {
+    name: lastExtracted?.fields?.name || null,
+    age: Number(fields.age) || null,
+    income: Number(fields.income) || null,
+    location: fields.location || null,
+    propertyValue: Number(fields.property) || null,
+    loanAmount: Number(fields.loan) || null,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  try {
+    // upload file if present
+    let docUrl = null;
+    if(lastFile){
+      const path = `loanDocuments/${Date.now()}_${lastFile.name}`;
+      const ref = storage.ref().child(path);
+      await ref.put(lastFile);
+      docUrl = await ref.getDownloadURL();
+    }
+    rec.documentUrl = docUrl;
+    const docRef = await db.collection('loanApplications').add(rec);
+    document.getElementById('saveStatus').textContent = `Saved (ID: ${docRef.id})`;
+    showToast('Saved to cloud');
+  } catch(err){
+    console.error(err);
+    showToast('Save error', 'error');
+  }
+}
+
+/* ----------------------
+  PDF Export (summary)
+-----------------------*/
+document.getElementById('exportPdf').addEventListener('click', exportSummaryPdf);
+function exportSummaryPdf(){
+  const node = document.createElement('div');
+  node.style.padding='18px';
+  node.style.background = '#fff';
+  node.style.color = '#111';
+  node.innerHTML = `
+    <h2>Loan Application Summary</h2>
+    <p>${document.getElementById('summaryExtract').textContent}</p>
+    <pre>${document.getElementById('ocrOut').textContent || ''}</pre>
+    <p>${document.getElementById('valOut').textContent || ''}</p>
+    <p>${document.getElementById('emiOut').textContent || ''}</p>
+  `;
+  html2pdf().set({margin:10,filename:'loan-summary.pdf'}).from(node).save();
+}
+
+/* ----------------------
+ Accessibility small fix
+-----------------------*/
+document.addEventListener('keydown', (e)=> {
+  if(e.key === 'Escape') document.getElementById('fileHidden').value = '';
+});
+
+/* init sample bindings */
+document.getElementById('fileHidden').addEventListener('change', e => handleFile(e.target.files[0]));
+function handleFile(f){ lastFile=f; handleFileUI(f); }
+function handleFileUI(file){
+  const fileName = document.getElementById('fileName');
+  if(!file) { fileName.textContent=''; preview.style.display='none'; return; }
+  fileName.textContent = file.name + ' • ' + Math.round(file.size/1024) + ' KB';
+  if(file.type.startsWith('image/')){ preview.src = URL.createObjectURL(file); preview.style.display='block'; } else { preview.style.display='none'; }
+}
+</script>
+</body>
+</html>
